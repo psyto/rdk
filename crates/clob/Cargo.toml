@@ -2,7 +2,7 @@
 name         = "rdk-clob"
 version      = { workspace = true }
 edition      = { workspace = true }
-rust-version = { workspace = true }
+rust-version = "1.88" # SP1 zkVM toolchain is 1.93; let-chains need 1.88
 license      = { workspace = true }
 repository   = { workspace = true }
 authors      = { workspace = true }

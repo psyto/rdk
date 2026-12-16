@@ -6477,7 +6477,7 @@ checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
 
 [[package]]
 name = "openhl"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "alloy-genesis",
  "alloy-primitives",
@@ -6516,7 +6516,7 @@ dependencies = [
 
 [[package]]
 name = "openhl-consensus"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -6543,7 +6543,7 @@ dependencies = [
 
 [[package]]
 name = "openhl-evm"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "alloy-consensus",
  "alloy-eips 2.0.5",
@@ -6589,7 +6589,7 @@ dependencies = [
 
 [[package]]
 name = "openhl-node"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "proptest",
  "rdk-clob",
@@ -7100,7 +7100,7 @@ dependencies = [
 
 [[package]]
 name = "princeps"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aes-gcm",
  "alloy-genesis",
@@ -7144,7 +7144,7 @@ dependencies = [
 
 [[package]]
 name = "princeps-consensus"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -7171,7 +7171,7 @@ dependencies = [
 
 [[package]]
 name = "princeps-evm"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "alloy-consensus",
  "alloy-evm",
@@ -7217,7 +7217,7 @@ dependencies = [
 
 [[package]]
 name = "princeps-faucet"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "alloy-consensus",
  "alloy-network",
@@ -7246,7 +7246,7 @@ dependencies = [
 
 [[package]]
 name = "princeps-lending"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -7255,7 +7255,7 @@ dependencies = [
 
 [[package]]
 name = "princeps-lending-rpc-server"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "alloy-genesis",
  "axum 0.8.9",
@@ -7275,7 +7275,7 @@ dependencies = [
 
 [[package]]
 name = "princeps-liquidator-bot"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "alloy-genesis",
  "clap",
@@ -7291,7 +7291,7 @@ dependencies = [
 
 [[package]]
 name = "princeps-node"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "k256",
  "metrics",
@@ -7308,7 +7308,7 @@ dependencies = [
 
 [[package]]
 name = "princeps-portfolio"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
 ]
@@ -7761,7 +7761,7 @@ dependencies = [
 
 [[package]]
 name = "rdk-clearing"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "proptest",
  "rdk-clob",
@@ -7771,7 +7771,7 @@ dependencies = [
 
 [[package]]
 name = "rdk-clob"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arc-swap",
  "proptest",
@@ -7780,11 +7780,11 @@ dependencies = [
 
 [[package]]
 name = "rdk-codec"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "rdk-funding"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "proptest",
  "rdk-units",
@@ -7792,7 +7792,7 @@ dependencies = [
 
 [[package]]
 name = "rdk-liquidation"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "proptest",
  "rdk-units",
@@ -7801,7 +7801,7 @@ dependencies = [
 
 [[package]]
 name = "rdk-oracle"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "k256",
  "proptest",
@@ -7811,21 +7811,21 @@ dependencies = [
 
 [[package]]
 name = "rdk-types"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "rdk-units"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "rdk-vault"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "proptest",
 ]

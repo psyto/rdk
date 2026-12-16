@@ -45,8 +45,8 @@ Use one in your project (not on crates.io yet; Cargo finds the crate inside the 
 
 ```toml
 [dependencies]
-rdk-liquidation = { git = "https://github.com/psyto/rdk", tag = "v0.1.0" }
-rdk-units       = { git = "https://github.com/psyto/rdk", tag = "v0.1.0" }
+rdk-liquidation = { git = "https://github.com/psyto/rdk", tag = "v0.2.0" }
+rdk-units       = { git = "https://github.com/psyto/rdk", tag = "v0.2.0" }
 ```
 ```rust
 use rdk_liquidation::{margin_health, AccountSnapshot, LiquidationParams};
@@ -90,8 +90,11 @@ Three older prototypes and copies still use local `path` dependencies and are no
 Tagged `vX.Y.Z`, all crates together. Not on crates.io yet.
 - `v0.1.0` (15b6f35, 2026-11-04): the first tag. The per-crate layout above, with `rdk-units` for the
   shared types; 855 workspace tests pass.
-- Untagged on `main` since `v0.1.0`: `rdk-clob` `Book::quote_market` and `MarketQuote` (f263f08,
-  2026-11-16), `OrderType::ImmediateOrCancel` (653b8d4, 2026-11-23). Pin that `rev` to use them.
+- `v0.2.0` (2026-12-17): `rdk-clob` `Book::quote_market` and `MarketQuote` (f263f08, 2026-11-16),
+  `OrderType::ImmediateOrCancel` (653b8d4, 2026-11-23), and `rdk-clob` / `rdk-units` now declare
+  `rust-version = "1.88"` instead of the workspace's 1.95, so they build inside the SP1 zkVM, whose
+  toolchain is Rust 1.93. Adding `ImmediateOrCancel` is breaking for code that matches `OrderType`
+  exhaustively.
 
 ## How the pieces fit: two reference L1s
 
@@ -155,7 +158,7 @@ If new shared primitive logic emerges in only one app, it stays per-app until pr
 - **Reth** v2.2.0 (Ethereum execution client, used as library)
 - **Malachite** v0.5.0 (Tendermint-style BFT consensus from Informal Systems)
 - **Alloy** v1.5 / v2.0 (Ethereum primitives)
-- **Rust** edition 2024, resolver 3, 1.95+, `unsafe_code = forbid`
+- **Rust** edition 2024, resolver 3, 1.95+ (`rdk-clob` and `rdk-units`: 1.88+), `unsafe_code = forbid`
 
 All pins are release-tag SHAs in `Cargo.toml`. Bump in a dedicated PR.
 
