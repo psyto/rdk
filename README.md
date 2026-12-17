@@ -9,7 +9,7 @@ without the rest. Two complete L1s built from them, a perp DEX (OpenHL) and a pr
 
 | I want to… | Crate | Other rdk crates it pulls in |
 |---|---|---|
-| match orders (price-time priority, limit, immediate-or-cancel and market), or price a market order against a book without changing it (`Book::quote_market`) | `rdk-clob` | `rdk-units` |
+| match orders (price-time priority, limit, immediate-or-cancel and market), or price a market order against a book without changing it (`Book::quote_market`), or snapshot the resting orders to rebuild the book (`Book::resting_orders`) | `rdk-clob` | `rdk-units` |
 | combine several price feeds into one index, dropping outliers | `rdk-oracle` | `rdk-units` |
 | compute funding rates and settle them | `rdk-funding` | `rdk-units` |
 | check margin, liquidate, run an insurance fund and ADL | `rdk-liquidation` | `rdk-units` |
@@ -45,8 +45,8 @@ Use one in your project (not on crates.io yet; Cargo finds the crate inside the 
 
 ```toml
 [dependencies]
-rdk-liquidation = { git = "https://github.com/psyto/rdk", tag = "v0.2.0" }
-rdk-units       = { git = "https://github.com/psyto/rdk", tag = "v0.2.0" }
+rdk-liquidation = { git = "https://github.com/psyto/rdk", tag = "v0.2.1" }
+rdk-units       = { git = "https://github.com/psyto/rdk", tag = "v0.2.1" }
 ```
 ```rust
 use rdk_liquidation::{margin_health, AccountSnapshot, LiquidationParams};
@@ -84,12 +84,19 @@ Projects of ours that depend on rdk through the pinned tag, the way an outside p
   for it: before, a replayed taker had to be a `Limit` cancelled by id afterwards, and a `Limit` that
   rests reports zero remaining, so the caller could not tell what was left.
 
+- A private prototype (not public yet) runs `rdk-clob` inside the SP1 zkVM, pinned to
+  `tag = "v0.2.1"`. `resting_orders` was added for it, to carry a book from one batch to the next;
+  the Rust 1.88 floor in v0.2.0 was too: SP1's toolchain was 1.93.
+
 Three older prototypes and copies still use local `path` dependencies and are not counted.
 
 ## Versions
 Tagged `vX.Y.Z`, all crates together. Not on crates.io yet.
 - `v0.1.0` (15b6f35, 2026-11-04): the first tag. The per-crate layout above, with `rdk-units` for the
   shared types; 855 workspace tests pass.
+- `v0.2.1` (2026-12-17): `rdk-clob` `Book::resting_orders`: every resting order in price-time
+  order, so a book can be snapshotted and rebuilt (a property test checks the rebuilt book matches
+  the rest of a random order stream exactly like the original).
 - `v0.2.0` (2026-12-17): `rdk-clob` `Book::quote_market` and `MarketQuote` (f263f08, 2026-11-16),
   `OrderType::ImmediateOrCancel` (653b8d4, 2026-11-23), and `rdk-clob` / `rdk-units` now declare
   `rust-version = "1.88"` instead of the workspace's 1.95, so they build inside the SP1 zkVM, whose

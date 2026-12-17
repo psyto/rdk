@@ -246,6 +246,33 @@ impl Book {
         self.asks.values().map(VecDeque::len).sum()
     }
 
+    /// Every resting order as a `Limit` order with its remaining qty: bids best-first, then asks
+    /// best-first, each price level in FIFO (time-priority) order.
+    ///
+    /// Submitting these, in this order, to `Book::new()` rebuilds a book that matches every later
+    /// order exactly like this one: a resting book never crosses, so the resubmits produce no
+    /// fills, and each level's queue comes back in the same order. Use it to snapshot a book (for
+    /// example, to carry it from one batch to the next) or to hash its state.
+    #[must_use]
+    pub fn resting_orders(&self) -> Vec<Order> {
+        let mut out = Vec::with_capacity(self.depth_bid() + self.depth_ask());
+        let levels = self
+            .bids
+            .iter()
+            .map(|(rp, q)| (Side::Buy, rp.0, q))
+            .chain(self.asks.iter().map(|(p, q)| (Side::Sell, *p, q)));
+        for (side, price, queue) in levels {
+            out.extend(queue.iter().map(|o| Order {
+                id: o.id,
+                account: o.account,
+                side,
+                qty: o.qty,
+                order_type: OrderType::Limit { price },
+            }));
+        }
+        out
+    }
+
     /// What a market order of `qty` would fill right now, without changing
     /// the book. Same walk as `submit` with `OrderType::Market`: best price
     /// first, stopping when `qty` is filled or that side runs out. Use it to
@@ -711,6 +738,42 @@ mod prop_tests {
                 (book.best_bid(), book.best_ask(), book.depth_bid(), book.depth_ask(), all_fills)
             };
             prop_assert_eq!(run(&actions), run(&actions));
+        }
+
+        /// A book rebuilt from `resting_orders()` matches the rest of the stream exactly like the
+        /// original: same fills, same resting orders at the end.
+        #[test]
+        fn rebuild_from_resting_orders(actions in arb_actions(), split in 0usize..30) {
+            let to_order = |a: &Action| match a {
+                Action::SubmitLimit { id, account, side, price, qty } => Order {
+                    id: OrderId(*id),
+                    account: AccountId(*account),
+                    side: *side,
+                    qty: Qty(*qty),
+                    order_type: OrderType::Limit { price: Price(*price) },
+                },
+                Action::SubmitMarket { id, account, side, qty } => Order {
+                    id: OrderId(*id),
+                    account: AccountId(*account),
+                    side: *side,
+                    qty: Qty(*qty),
+                    order_type: OrderType::Market,
+                },
+            };
+            let split = split.min(actions.len());
+            let mut original = Book::new();
+            for a in &actions[..split] {
+                original.submit(to_order(a));
+            }
+            let mut rebuilt = Book::new();
+            for o in original.resting_orders() {
+                prop_assert!(rebuilt.submit(o).fills.is_empty());
+            }
+            prop_assert_eq!(rebuilt.resting_orders(), original.resting_orders());
+            for a in &actions[split..] {
+                prop_assert_eq!(rebuilt.submit(to_order(a)), original.submit(to_order(a)));
+            }
+            prop_assert_eq!(rebuilt.resting_orders(), original.resting_orders());
         }
     }
 }
