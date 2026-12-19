@@ -94,6 +94,9 @@ Three older prototypes and copies still use local `path` dependencies and are no
 Tagged `vX.Y.Z`, all crates together. Not on crates.io yet.
 - `v0.1.0` (15b6f35, 2026-11-04): the first tag. The per-crate layout above, with `rdk-units` for the
   shared types; 855 workspace tests pass.
+- `v0.2.2` (2026-12-20): `rdk-clearing`, `rdk-funding` and `rdk-liquidation` declare
+  `rust-version = "1.88"` too (checked with `cargo +1.88.0` and SP1's toolchain), so a perp
+  engine built from them runs inside the SP1 zkVM. No API change.
 - `v0.2.1` (2026-12-17): `rdk-clob` `Book::resting_orders`: every resting order in price-time
   order, so a book can be snapshotted and rebuilt (a property test checks the rebuilt book matches
   the rest of a random order stream exactly like the original).
@@ -165,7 +168,7 @@ If new shared primitive logic emerges in only one app, it stays per-app until pr
 - **Reth** v2.2.0 (Ethereum execution client, used as library)
 - **Malachite** v0.5.0 (Tendermint-style BFT consensus from Informal Systems)
 - **Alloy** v1.5 / v2.0 (Ethereum primitives)
-- **Rust** edition 2024, resolver 3, 1.95+ (`rdk-clob` and `rdk-units`: 1.88+), `unsafe_code = forbid`
+- **Rust** edition 2024, resolver 3, 1.95+ (`rdk-clob`, `rdk-units`, `rdk-clearing`, `rdk-funding`, `rdk-liquidation`: 1.88+), `unsafe_code = forbid`
 
 All pins are release-tag SHAs in `Cargo.toml`. Bump in a dedicated PR.
 
