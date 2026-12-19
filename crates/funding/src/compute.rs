@@ -93,6 +93,39 @@ pub fn apply_funding(
 /// product can exceed `i64::MAX` at network-pathological inputs (e.g., a
 /// `u64::MAX` index price). Saturation, not wrapping — see the module-doc
 /// comment on why panicking would be a worse failure mode.
+/// Like [`apply_funding`], but the payments cannot create money: every delta is
+/// rounded down (payers pay the fraction, receivers lose it), so
+/// `sum(deltas) <= 0`, and the returned dust is `-sum(deltas)` (`>= 0`), for
+/// the caller to credit somewhere (an insurance fund). Use this where a ledger
+/// has to conserve collateral exactly, such as a proof of a batch. Returns
+/// `None` if a delta does not fit in an `i64` (instead of saturating).
+///
+/// ([psyto/rdk#4](https://github.com/psyto/rdk/issues/4))
+#[must_use]
+pub fn apply_funding_conserving(
+    positions: &[Position],
+    mark: MarkPrice,
+    rate: FundingRate,
+) -> Option<(Vec<Settlement>, i64)> {
+    let mut out = Vec::with_capacity(positions.len());
+    let mut sum: i128 = 0;
+    if rate.0 == 0 {
+        return Some((out, 0));
+    }
+    for pos in positions {
+        if pos.size.0 == 0 {
+            continue;
+        }
+        let unscaled = -i128::from(pos.size.0)
+            .checked_mul(i128::from(mark.0))?
+            .checked_mul(i128::from(rate.0))?;
+        let delta = unscaled.div_euclid(i128::from(RATE_SCALE));
+        sum += delta;
+        out.push(Settlement { account: pos.account, delta: Notional(i64::try_from(delta).ok()?) });
+    }
+    Some((out, i64::try_from(-sum).ok()?))
+}
+
 fn saturate_i128_to_i64(v: i128) -> i64 {
     i64::try_from(v).unwrap_or(if v > 0 { i64::MAX } else { i64::MIN })
 }
@@ -100,6 +133,37 @@ fn saturate_i128_to_i64(v: i128) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// psyto/rdk#4: rate 3,300,330 on +3, +3, -6 at 101 made `apply_funding`
+    /// pay out 1 more than it collected.
+    #[test]
+    fn conserving_funding_never_creates_money() {
+        let pos = |a, s| Position { account: AccountId(a), size: rdk_units::PositionSize(s) };
+        let p = [pos(1, 3), pos(2, 3), pos(3, -6)];
+        let total = |s: &[Settlement]| s.iter().map(|x| x.delta.0).sum::<i64>();
+        assert_eq!(total(&apply_funding(&p, MarkPrice(101), FundingRate(3_300_330))), 1, "the bug");
+        let (s, dust) = apply_funding_conserving(&p, MarkPrice(101), FundingRate(3_300_330)).unwrap();
+        assert_eq!(s.iter().map(|x| x.delta.0).collect::<Vec<_>>(), [-1, -1, 1]);
+        assert_eq!((total(&s), dust), (-1, 1));
+        let mut seed = 1u64;
+        let mut rnd = |n: u64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed % n
+        };
+        for _ in 0..2_000 {
+            let n = 2 + rnd(8) as usize;
+            let mut sizes: Vec<i64> = (0..n - 1).map(|_| rnd(2_000) as i64 - 1_000).collect();
+            sizes.push(-sizes.iter().sum::<i64>());
+            let p: Vec<Position> = sizes.iter().enumerate().map(|(i, s)| pos(i as u64, *s)).collect();
+            let rate = FundingRate(rnd(10_000_000) as i64 - 5_000_000);
+            let (s, dust) = apply_funding_conserving(&p, MarkPrice(1 + rnd(200_000)), rate).unwrap();
+            assert!(total(&s) <= 0 && total(&s) + dust == 0);
+            assert!(dust < n as i64, "at most one unit per position");
+        }
+        assert!(apply_funding_conserving(&[pos(1, i64::MAX)], MarkPrice(u64::MAX), FundingRate(i64::MAX)).is_none());
+    }
     use rdk_units::AccountId;
     use proptest::prelude::*;
 

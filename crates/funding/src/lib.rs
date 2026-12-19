@@ -26,7 +26,7 @@ pub mod compute;
 pub mod types;
 
 pub use clock::{FundingClock, FundingTick};
-pub use compute::{apply_funding, compute_premium, compute_rate};
+pub use compute::{apply_funding, apply_funding_conserving, compute_premium, compute_rate};
 pub use types::{
     AccountId,
     FundingParams, FundingRate, IndexPrice, MarkPrice, Notional, Position, PositionSize,

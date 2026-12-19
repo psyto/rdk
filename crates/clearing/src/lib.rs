@@ -314,6 +314,68 @@ pub fn free_collateral(acct: &Account, mark: MarkPrice, im_bps: u32) -> i64 {
     saturate_i128_to_i64(equity - im_req)
 }
 
+/// An account kept as a position and a quote balance, with no average
+/// entry: each fill moves exactly `qty × price` of quote between the two
+/// sides and `qty` contracts, so across all accounts the quote balances
+/// and the positions each sum to what was deposited and to zero, exactly.
+/// Equity is `quote + size × mark`. [`Account`] rounds `avg_entry`, so its
+/// realized profit and loss is not zero-sum
+/// ([psyto/rdk#3](https://github.com/psyto/rdk/issues/3)); use this where a
+/// ledger must conserve collateral exactly, such as a proof of a batch.
+/// Arithmetic is checked: `None` means overflow, never a saturated value.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QuoteAccount {
+    /// Net signed contracts. Positive = long.
+    pub size: PositionSize,
+    /// Quote balance: deposits, minus what was paid for contracts bought,
+    /// plus what was received for contracts sold, plus funding, minus fees.
+    /// Negative while a long's equity is in its position.
+    pub quote: Notional,
+}
+
+impl QuoteAccount {
+    /// Apply one fill on this account's side (`Buy` adds contracts and pays
+    /// `qty × price`, `Sell` the reverse).
+    #[must_use]
+    pub fn apply_fill(&mut self, price: Price, qty: Qty, side: Side) -> Option<()> {
+        let q = i64::try_from(qty.0).ok()?;
+        let cost = i64::try_from(u128::from(qty.0).checked_mul(u128::from(price.0))?).ok()?;
+        let (dq, dc) = match side {
+            Side::Buy => (q, cost.checked_neg()?),
+            Side::Sell => (q.checked_neg()?, cost),
+        };
+        let new_size = self.size.0.checked_add(dq)?;
+        let new_quote = self.quote.0.checked_add(dc)?;
+        self.size = PositionSize(new_size);
+        self.quote = Notional(new_quote);
+        Some(())
+    }
+
+    /// `quote + size × mark`.
+    #[must_use]
+    pub fn equity(&self, mark: MarkPrice) -> Option<i64> {
+        let v = i128::from(self.quote.0) + i128::from(self.size.0).checked_mul(i128::from(mark.0))?;
+        i64::try_from(v).ok()
+    }
+
+    /// `|size| × mark × bps / MARGIN_SCALE`, rounded up (a requirement errs
+    /// on the safe side).
+    #[must_use]
+    pub fn margin_requirement(&self, mark: MarkPrice, bps: u32) -> Option<i64> {
+        let n = u128::from(self.size.0.unsigned_abs())
+            .checked_mul(u128::from(mark.0))?
+            .checked_mul(u128::from(bps))?;
+        i64::try_from(n.div_ceil(MARGIN_SCALE as u128)).ok()
+    }
+
+    /// `equity − margin_requirement`: what the account can withdraw or use
+    /// for new orders at `mark` with initial margin `im_bps`.
+    #[must_use]
+    pub fn free_collateral(&self, mark: MarkPrice, im_bps: u32) -> Option<i64> {
+        self.equity(mark)?.checked_sub(self.margin_requirement(mark, im_bps)?)
+    }
+}
+
 /// Saturating cast from `i128` to `i64`. Local copy of
 /// `rdk_liquidation::compute::saturate_i128_to_i64`, duplicated to
 /// avoid pulling the liquidation crate into clearing's dep graph.
@@ -324,6 +386,65 @@ fn saturate_i128_to_i64(v: i128) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// psyto/rdk#3: random fills among four accounts, everything closed at
+    /// 100. `Account`'s realized PnL drifts; `QuoteAccount` conserves exactly.
+    #[test]
+    fn quote_accounts_conserve_where_avg_entry_drifts() {
+        let mut seed = 7u64;
+        let mut rnd = |n: u64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed % n
+        };
+        let mut drift = 0i64;
+        for _ in 0..200 {
+            let mut avg: Vec<Account> = (0..4).map(|i| Account::flat(AccountId(i))).collect();
+            let mut cash = [QuoteAccount::default(); 4];
+            for _ in 0..30 {
+                let (buyer, seller) = (rnd(4) as usize, rnd(4) as usize);
+                if buyer == seller {
+                    continue;
+                }
+                let (qty, price) = (Qty(1 + rnd(9)), Price(90 + rnd(30)));
+                let r = apply_fill(&mut avg[buyer], price, qty, Side::Buy);
+                avg[buyer].collateral.0 += r;
+                let r = apply_fill(&mut avg[seller], price, qty, Side::Sell);
+                avg[seller].collateral.0 += r;
+                cash[buyer].apply_fill(price, qty, Side::Buy).unwrap();
+                cash[seller].apply_fill(price, qty, Side::Sell).unwrap();
+                assert_eq!(cash.iter().map(|x| x.size.0).sum::<i64>(), 0);
+                assert_eq!(cash.iter().map(|x| x.quote.0).sum::<i64>(), 0);
+            }
+            for i in 1..4 {
+                let sz = avg[i].position_size.0;
+                if sz == 0 {
+                    continue;
+                }
+                let (mine, other) = if sz > 0 { (Side::Sell, Side::Buy) } else { (Side::Buy, Side::Sell) };
+                let q = Qty(sz.unsigned_abs());
+                let r = apply_fill(&mut avg[i], Price(100), q, mine);
+                avg[i].collateral.0 += r;
+                let r = apply_fill(&mut avg[0], Price(100), q, other);
+                avg[0].collateral.0 += r;
+                cash[i].apply_fill(Price(100), q, mine).unwrap();
+                cash[0].apply_fill(Price(100), q, other).unwrap();
+            }
+            drift = drift.max(avg.iter().map(|x| x.collateral.0).sum::<i64>().abs());
+            assert!(cash.iter().all(|x| x.size.0 == 0));
+            assert_eq!(cash.iter().map(|x| x.quote.0).sum::<i64>(), 0, "exact");
+        }
+        assert!(drift > 0, "the bug this replaces");
+        let long = QuoteAccount { size: PositionSize(3), quote: Notional(-300) };
+        assert_eq!(long.equity(MarkPrice(110)), Some(30));
+        assert_eq!(long.margin_requirement(MarkPrice(110), 1_000), Some(33));
+        assert_eq!(long.margin_requirement(MarkPrice(111), 1), Some(1), "rounded up");
+        assert_eq!(long.free_collateral(MarkPrice(110), 1_000), Some(-3));
+        let mut big = QuoteAccount::default();
+        assert!(big.apply_fill(Price(u64::MAX), Qty(u64::MAX), Side::Buy).is_none());
+        assert_eq!(big, QuoteAccount::default(), "unchanged on overflow");
+    }
 
     fn acct(id: u64) -> Account {
         Account::flat(AccountId(id))

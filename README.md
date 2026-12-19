@@ -94,6 +94,11 @@ Three older prototypes and copies still use local `path` dependencies and are no
 Tagged `vX.Y.Z`, all crates together. Not on crates.io yet.
 - `v0.1.0` (15b6f35, 2026-11-04): the first tag. The per-crate layout above, with `rdk-units` for the
   shared types; 855 workspace tests pass.
+- `v0.2.3` (2026-12-20): two additions for ledgers that must conserve collateral exactly (a proof
+  of a batch): `rdk-clearing` `QuoteAccount` (position + quote balance, each fill moves exactly
+  `qty × price`; `Account`'s rounded `avg_entry` makes realized PnL drift, #3) and `rdk-funding`
+  `apply_funding_conserving` (rounds every payment down and returns the dust, so funding never pays
+  out more than it collects, #4). Existing functions unchanged.
 - `v0.2.2` (2026-12-20): `rdk-clearing`, `rdk-funding` and `rdk-liquidation` declare
   `rust-version = "1.88"` too (checked with `cargo +1.88.0` and SP1's toolchain), so a perp
   engine built from them runs inside the SP1 zkVM. No API change.
