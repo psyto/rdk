@@ -84,9 +84,12 @@ Projects of ours that depend on rdk through the pinned tag, the way an outside p
   for it: before, a replayed taker had to be a `Limit` cancelled by id afterwards, and a `Limit` that
   rests reports zero remaining, so the caller could not tell what was left.
 
-- A private prototype (not public yet) runs `rdk-clob` inside the SP1 zkVM, pinned to
-  `tag = "v0.2.1"`. `resting_orders` was added for it, to carry a book from one batch to the next;
-  the Rust 1.88 floor in v0.2.0 was too: SP1's toolchain was 1.93.
+- A private prototype (not public yet) runs `rdk-clob` inside the SP1 zkVM, and builds a perp
+  market on `rdk-clearing`, `rdk-funding` and `rdk-liquidation`, pinned to `tag = "v0.2.3"`.
+  `resting_orders` was added for it, to carry a book from one batch to the next; the Rust 1.88
+  floor (v0.2.0, v0.2.2) was too: SP1's toolchain was 1.93. Building the perp market found that
+  `Account`'s rounded `avg_entry` and `apply_funding` do not conserve collateral exactly (#3, #4);
+  `QuoteAccount` and `apply_funding_conserving` (v0.2.3) are what it uses.
 
 Three older prototypes and copies still use local `path` dependencies and are not counted.
 
